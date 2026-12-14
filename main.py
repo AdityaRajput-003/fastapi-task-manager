@@ -101,13 +101,14 @@ class Task(BaseModel):
 #tasks = []
 
 @app.post("/tasks", status_code = status.HTTP_201_CREATED)
-def create_task(task: TaskCreate, db: Session = Depends(get_db)):
+def create_task(task: TaskCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     #task_id = len(tasks)+1
 
     db_task = DBTask(
     title=task.title,
     description=task.description,
-    completed=task.completed
+    completed=task.completed, 
+    owner_id = current_user.id
 )
     try:
         db.add(db_task)
@@ -122,8 +123,12 @@ def create_task(task: TaskCreate, db: Session = Depends(get_db)):
     return db_task
 
 @app.get("/tasks")
-def get_tasks(db: Session = Depends(get_db)):
-    response = db.query(DBTask).all()
+def get_tasks(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+
+    
+    response = db.query(DBTask).filter(DBTask.owner_id == current_user.id).all()
+    
+
     return response
 
 class TaskResponse(BaseModel):   # hum user ko sara information retrireve karne nhi dena chahte sirf id title aur completed get hoga
@@ -135,9 +140,9 @@ class TaskResponse(BaseModel):   # hum user ko sara information retrireve karne 
     #model_config = ConfigDict(from_attributes=True)
 
 @app.get("/tasks/{task_id}",response_model = TaskResponse)
-def get_task(task_id: int, db: Session = Depends(get_db)):
+def get_task(task_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
 
-   response = db.query(DBTask).filter(DBTask.id == task_id).first()
+   response = db.query(DBTask).filter(DBTask.id == task_id , DBTask.owner_id == current_user.id).first()
 
    #print(type(response))  ye bas check karne ke liye tha ki SQLAchemy object create ho rha hai ya nhi
 
