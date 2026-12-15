@@ -1,0 +1,288 @@
+/* Global Reset */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  font-family: Inter, system-ui, Arial, sans-serif;
+  color: #f1f5f9;
+  background: #0f172a;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  background: #0f172a;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* Dashboard */
+.app-container {
+  min-height: 100vh;
+}
+
+.dashboard {
+  min-height: 100vh;
+}
+
+/* Navbar */
+.navbar {
+  height: 75px;
+  padding: 0 8%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #1e293b;
+  border-bottom: 1px solid #334155;
+}
+
+.logo {
+  color: #a78bfa;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+/* Main Content */
+.main-content {
+  max-width: 1100px;
+  margin: auto;
+  padding: 40px 24px;
+}
+
+.welcome-section {
+  margin-bottom: 35px;
+}
+
+.welcome-section h1 {
+  font-size: 36px;
+  color: #f8fafc;
+  margin-bottom: 8px;
+}
+
+.welcome-section p {
+  color: #94a3b8;
+}
+
+/* Create Task */
+.create-task-card {
+  background: #1e293b;
+  padding: 28px;
+  border-radius: 14px;
+  border: 1px solid #334155;
+  margin-bottom: 45px;
+}
+
+.create-task-card h2,
+.tasks-section h2 {
+  color: #f8fafc;
+  margin-bottom: 20px;
+}
+
+/* Inputs */
+input,
+textarea {
+  width: 100%;
+  padding: 13px 15px;
+  margin-bottom: 15px;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #f8fafc;
+  outline: none;
+}
+
+input:focus,
+textarea:focus {
+  border-color: #8b5cf6;
+}
+
+textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+/* Buttons */
+.primary-btn {
+  background: #7c3aed;
+  color: white;
+  border: none;
+  padding: 12px 22px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.primary-btn:hover {
+  background: #6d28d9;
+}
+
+.logout-btn {
+  background: #334155;
+  color: white;
+  border: none;
+  padding: 10px 18px;
+  border-radius: 8px;
+}
+
+.logout-btn:hover {
+  background: #475569;
+}
+
+/* Tasks */
+.tasks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 350px));
+  gap: 22px;
+  align-items: start;
+}
+
+.task-card {
+  background: #1e293b;
+  border: 1px solid #334155;
+  padding: 24px;
+  border-radius: 14px;
+}
+
+.task-card h3 {
+  color: #f8fafc;
+  font-size: 20px;
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+
+.task-description {
+  color: #94a3b8;
+  font-size: 14px;
+  line-height: 1.6;
+  margin-top: 8px;
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+
+.task-status {
+  display: block;
+  width: fit-content;
+  background: #422006;
+  color: #fbbf24;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  margin-top: 14px;
+  margin-bottom: 24px;
+}
+
+.task-status {
+  display: inline-block;
+  background: #422006;
+  color: #fbbf24;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+
+.task-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.edit-btn,
+.delete-btn {
+  padding: 9px 16px;
+  border: none;
+  border-radius: 7px;
+  color: white;
+}
+
+.edit-btn {
+  background: #2563eb;
+}
+
+.delete-btn {
+  background: #dc2626;
+}
+
+.edit-btn:hover {
+  background: #1d4ed8;
+}
+
+.delete-btn:hover {
+  background: #b91c1c;
+}
+
+.edit-form {
+  margin-top: 20px;
+}
+
+/* Login */
+.login-container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  padding: 35px;
+  border-radius: 16px;
+}
+
+.login-card h1 {
+  color: #a78bfa;
+  font-size: 32px;
+  margin-bottom: 10px;
+}
+
+.login-card p {
+  color: #94a3b8;
+  margin-bottom: 25px;
+}
+
+.login-card .primary-btn {
+  width: 100%;
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .main-content {
+    padding: 25px 16px;
+  }
+
+  .welcome-section h1 {
+    font-size: 28px;
+  }
+
+  .create-task-card {
+    padding: 20px;
+  }
+
+  .navbar {
+    padding: 0 18px;
+  }
+
+  
+}
