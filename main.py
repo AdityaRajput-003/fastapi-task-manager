@@ -10,8 +10,20 @@ from schemas import UserCreate, UserResponse, UserLogin
 from models import User
 from security import hash_password, verify_password
 from security import create_access_token, get_current_user
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI()
+origins = [
+    "http://localhost:5173"
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"]
+)
 
 users = [
             {"id": 1, "name": "Aditya"},
@@ -135,6 +147,7 @@ class TaskResponse(BaseModel):   # hum user ko sara information retrireve karne 
 
     id: int 
     title: str
+    description: str
     completed: bool
 
     #model_config = ConfigDict(from_attributes=True)
