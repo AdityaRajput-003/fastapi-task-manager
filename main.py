@@ -160,9 +160,9 @@ class TaskUpdate(BaseModel):
     completed: bool
 
 @app.put("/tasks/{task_id}", response_model = TaskResponse)
-def put_task(task_id: int, updated_task: TaskUpdate, db: Session = Depends(get_db)):
+def put_task(task_id: int, updated_task: TaskUpdate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
 
-    response = db.query(DBTask).filter(DBTask.id == task_id).first()
+    response = db.query(DBTask).filter(DBTask.id == task_id, DBTask.owner_id == current_user.id).first()
 
     if response is None:  
         raise HTTPException(
@@ -188,9 +188,9 @@ class TaskPatch(BaseModel):
     completed: bool | None = None
 
 @app.patch("/tasks/{task_id}", response_model=TaskResponse)
-def patch_task(task_id: int, updated_task: TaskPatch, db: Session = Depends(get_db)):
+def patch_task(task_id: int, updated_task: TaskPatch, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
 
-    response = db.query(DBTask).filter(DBTask.id == task_id).first()
+    response = db.query(DBTask).filter(DBTask.id == task_id, DBTask.owner_id == current_user.id).first()
 
     if response is None:
         raise HTTPException(
@@ -211,9 +211,9 @@ def patch_task(task_id: int, updated_task: TaskPatch, db: Session = Depends(get_
 
 
 @app.delete("/tasks/{task_id}")
-def delete_task(task_id: int, db: Session = Depends(get_db)):
+def delete_task(task_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
 
-    response = db.query(DBTask).filter(DBTask.id == task_id).first()
+    response = db.query(DBTask).filter(DBTask.id == task_id, DBTask.owner_id == current_user.id).first()
 
     if response is None:
         raise HTTPException(
