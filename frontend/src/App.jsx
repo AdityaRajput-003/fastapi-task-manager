@@ -11,6 +11,8 @@ function App() {
   const [isCheckingAuth, setIsCheckingAuth] = useState(() =>
     Boolean(localStorage.getItem("access_token"))
   );
+  const [loginError, setLoginError] = useState("");
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [editTaskId, setEditTaskId] = useState(null);
@@ -70,23 +72,47 @@ function App() {
   }, []);
 
   async function handleLogin() {
-  const response = await axios.post(
-    "http://127.0.0.1:8000/auth/login",
-    {
-      email: email,
-      password: password
+    if (isLoggingIn) {
+      return;
     }
-  );
 
-  const token = response.data.access_token;
+    setLoginError("");
+    setIsLoggingIn(true);
 
-  localStorage.setItem("access_token", token);
+    try {
+      const response = await axios.post(
+        "http://127.0.0.1:8000/auth/login",
+        {
+          email: email,
+          password: password
+        }
+      );
 
-  await fetchTasks();
-  setIsLoggedIn(true);
+      const token = response.data.access_token;
 
-  console.log("Login successful!");
-}
+      localStorage.setItem("access_token", token);
+      setIsLoggedIn(true);
+      console.log("Login successful!");
+
+      try {
+        await fetchTasks();
+      } catch (taskError) {
+        console.error("Failed to fetch tasks after login:", taskError);
+      }
+    } catch (error) {
+      if (!error.response) {
+        setLoginError("Unable to connect to the server. Please try again.");
+      } else if (error.response.status === 401) {
+        setLoginError("Invalid email or password.");
+      } else if (error.response.status === 422) {
+        setLoginError("Please enter a valid email address and password.");
+      } else {
+        setLoginError("Server error occurred. Please try again later.");
+      }
+    } finally {
+      setIsLoggingIn(false);
+    }
+  }
 
 async function fetchTasks() {
   const token = localStorage.getItem("access_token");
@@ -309,8 +335,18 @@ async function handleUpdateTask() {
             onChange={(e) => setPassword(e.target.value)}
           />
 
-          <button className="primary-btn" onClick={handleLogin}>
-            Login
+          {loginError && (
+            <p className="login-error" role="alert">
+              {loginError}
+            </p>
+          )}
+
+          <button
+            className="primary-btn"
+            onClick={handleLogin}
+            disabled={isLoggingIn}
+          >
+            {isLoggingIn ? "Logging in..." : "Login"}
           </button>
 
         </div>

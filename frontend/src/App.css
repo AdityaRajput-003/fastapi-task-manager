@@ -135,6 +135,15 @@ textarea {
   background: #6d28d9;
 }
 
+.primary-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.primary-btn:disabled:hover {
+  background: #7c3aed;
+}
+
 .logout-btn {
   background: #334155;
   color: white;
@@ -266,6 +275,16 @@ textarea {
   width: 100%;
 }
 
+.login-card .login-error {
+  background: rgba(220, 38, 38, 0.15);
+  border: 1px solid #dc2626;
+  color: #fca5a5;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  margin-bottom: 15px;
+}
+
 /* Mobile */
 @media (max-width: 600px) {
   .main-content {
@@ -284,5 +303,5 @@ textarea {
     padding: 0 18px;
   }
 
-  
+
 }
