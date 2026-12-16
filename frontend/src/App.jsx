@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import "./App.css";
 
@@ -13,6 +13,9 @@ function App() {
   );
   const [loginError, setLoginError] = useState("");
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isLoadingTasks, setIsLoadingTasks] = useState(false);
+  const [tasksError, setTasksError] = useState("");
+  const fetchTasksPromiseRef = useRef(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [editTaskId, setEditTaskId] = useState(null);
@@ -40,11 +43,8 @@ function App() {
           return;
         }
 
-        await fetchTasks();
-
-        if (isMounted) {
-          setIsLoggedIn(true);
-        }
+        setIsLoggedIn(true);
+        fetchTasks();
       } catch (error) {
         const status = error.response?.status;
 
@@ -94,11 +94,7 @@ function App() {
       setIsLoggedIn(true);
       console.log("Login successful!");
 
-      try {
-        await fetchTasks();
-      } catch (taskError) {
-        console.error("Failed to fetch tasks after login:", taskError);
-      }
+      await fetchTasks();
     } catch (error) {
       if (!error.response) {
         setLoginError("Unable to connect to the server. Please try again.");
@@ -114,246 +110,323 @@ function App() {
     }
   }
 
-async function fetchTasks() {
-  const token = localStorage.getItem("access_token");
+  async function fetchTasks({ force = false } = {}) {
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+      return;
+    }
 
-  const response = await axios.get(
-    "http://127.0.0.1:8000/tasks",
-    {
-      headers: {
-        Authorization: `Bearer ${token}`
+    while (fetchTasksPromiseRef.current) {
+      if (!force) {
+        return fetchTasksPromiseRef.current;
+      }
+      await fetchTasksPromiseRef.current;
+      if (localStorage.getItem("access_token") !== token) {
+        return;
       }
     }
-  );
 
-  setTasks(response.data);
-}
+    setTasksError("");
+    setIsLoadingTasks(true);
 
-function handleLogout() {
-  localStorage.removeItem("access_token");
+    const requestPromise = (async () => {
+      try {
+        const response = await axios.get(
+          "http://127.0.0.1:8000/tasks",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
 
-  setIsLoggedIn(false);
-  setTasks([]);
-}
+        if (localStorage.getItem("access_token") !== token) {
+          return;
+        }
 
-async function handleCreateTask() {
-  const token = localStorage.getItem("access_token");
+        setTasks(response.data);
+      } catch (error) {
+        if (localStorage.getItem("access_token") !== token) {
+          return;
+        }
 
-  await axios.post(
-    "http://127.0.0.1:8000/tasks",
-    {
-      title: title,
-      description: description,
-      completed: false
-    },
-    {
-      headers: {
-        Authorization: `Bearer ${token}`
+        const status = error.response?.status;
+
+        if (!error.response) {
+          setTasksError("Unable to load tasks. Please check your connection and try again.");
+        } else if (status === 401) {
+          localStorage.removeItem("access_token");
+          setIsLoggedIn(false);
+          setTasks([]);
+          setTasksError("");
+        } else if (status === 403) {
+          setTasksError("You do not have permission to view these tasks.");
+        } else {
+          setTasksError("Something went wrong while loading your tasks. Please try again.");
+        }
+      } finally {
+        if (fetchTasksPromiseRef.current === requestPromise) {
+          fetchTasksPromiseRef.current = null;
+        }
+        if (localStorage.getItem("access_token") === token) {
+          setIsLoadingTasks(false);
+        }
       }
-    }
-  );
+    })();
 
-  await fetchTasks();
+    fetchTasksPromiseRef.current = requestPromise;
+    return requestPromise;
+  }
 
-  setTitle("");
-  setDescription("");
-}
+  function handleLogout() {
+    localStorage.removeItem("access_token");
+    fetchTasksPromiseRef.current = null;
 
-async function handleDeleteTask(taskId) {
-  const token = localStorage.getItem("access_token");
+    setIsLoggedIn(false);
+    setTasks([]);
+    setTasksError("");
+    setIsLoadingTasks(false);
+  }
 
-  await axios.delete(
-    `http://127.0.0.1:8000/tasks/${taskId}`,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`
+  async function handleCreateTask() {
+    const token = localStorage.getItem("access_token");
+
+    await axios.post(
+      "http://127.0.0.1:8000/tasks",
+      {
+        title: title,
+        description: description,
+        completed: false
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
       }
-    }
-  );
+    );
 
-  await fetchTasks();
-}
+    await fetchTasks({ force: true });
 
-function handleEditClick(task) {
-  setEditTaskId(task.id);
-  setEditTitle(task.title);
-  setEditDescription(task.description);
-}
+    setTitle("");
+    setDescription("");
+  }
 
-async function handleUpdateTask() {
-  const token = localStorage.getItem("access_token");
+  async function handleDeleteTask(taskId) {
+    const token = localStorage.getItem("access_token");
 
-  await axios.patch(
-    `http://127.0.0.1:8000/tasks/${editTaskId}`,
-    {
-      title: editTitle,
-      description: editDescription
-    },
-    {
-      headers: {
-        Authorization: `Bearer ${token}`
+    await axios.delete(
+      `http://127.0.0.1:8000/tasks/${taskId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
       }
-    }
-  );
+    );
 
-  await fetchTasks();
+    await fetchTasks({ force: true });
+  }
 
-  setEditTaskId(null);
-  setEditTitle("");
-  setEditDescription("");
-}
+  function handleEditClick(task) {
+    setEditTaskId(task.id);
+    setEditTitle(task.title);
+    setEditDescription(task.description);
+  }
+
+  async function handleUpdateTask() {
+    const token = localStorage.getItem("access_token");
+
+    await axios.patch(
+      `http://127.0.0.1:8000/tasks/${editTaskId}`,
+      {
+        title: editTitle,
+        description: editDescription
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      }
+    );
+
+    await fetchTasks({ force: true });
+
+    setEditTaskId(null);
+    setEditTitle("");
+    setEditDescription("");
+  }
 
   return (
-  <div className="app-container">
-    {isCheckingAuth ? (
-      <div className="login-container">
-        <div className="login-card">
-          <h1>TaskFlow</h1>
-          <p>Checking session...</p>
+    <div className="app-container">
+      {isCheckingAuth ? (
+        <div className="login-container">
+          <div className="login-card">
+            <h1>TaskFlow</h1>
+            <p>Checking session...</p>
+          </div>
         </div>
-      </div>
-    ) : isLoggedIn ? (
-      <div className="dashboard">
+      ) : isLoggedIn ? (
+        <div className="dashboard">
 
-        <header className="navbar">
-          <h2 className="logo">TaskFlow</h2>
-          <button className="logout-btn" onClick={handleLogout}>
-            Logout
-          </button>
-        </header>
-
-        <main className="main-content">
-
-          <div className="welcome-section">
-            <h1>My Dashboard</h1>
-            <p>Organize your work and stay productive.</p>
-          </div>
-
-          <div className="create-task-card">
-            <h2>Create a New Task</h2>
-
-            <input
-              type="text"
-              placeholder="Task title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-
-            <textarea
-              placeholder="Task description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-
-            <button className="primary-btn" onClick={handleCreateTask}>
-              + Add Task
+          <header className="navbar">
+            <h2 className="logo">TaskFlow</h2>
+            <button className="logout-btn" onClick={handleLogout}>
+              Logout
             </button>
-          </div>
+          </header>
 
-          <section className="tasks-section">
-            <h2>Your Tasks</h2>
+          <main className="main-content">
 
-            <div className="tasks-grid">
-              {tasks.map((task) => (
-                <div className="task-card" key={task.id}>
+            <div className="welcome-section">
+              <h1>My Dashboard</h1>
+              <p>Organize your work and stay productive.</p>
+            </div>
 
-                  <h3>{task.title}</h3>
+            <div className="create-task-card">
+              <h2>Create a New Task</h2>
 
-                  <p className="task-description">
-                       {task.description}
-                  </p>
+              <input
+                type="text"
+                placeholder="Task title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
 
-                  <p className="task-status">
-                    {task.completed ? "Completed" : "Pending"}
-                  </p>
+              <textarea
+                placeholder="Task description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
 
-                  <div className="task-actions">
-                    <button
-                      className="edit-btn"
-                      onClick={() => handleEditClick(task)}
-                    >
-                      Edit
-                    </button>
+              <button className="primary-btn" onClick={handleCreateTask}>
+                + Add Task
+              </button>
+            </div>
 
-                    <button
-                      className="delete-btn"
-                      onClick={() => handleDeleteTask(task.id)}
-                    >
-                      Delete
-                    </button>
-                  </div>
+            <section className="tasks-section">
+              <h2>Your Tasks</h2>
 
-                  {editTaskId === task.id && (
-                    <div className="edit-form">
+              {isLoadingTasks ? (
+                <div className="tasks-status-card">
+                  <p>Loading your tasks...</p>
+                </div>
+              ) : tasksError ? (
+                <div className="tasks-error-card" role="alert">
+                  <p>{tasksError}</p>
+                  <button
+                    className="retry-btn"
+                    onClick={() => fetchTasks()}
+                    disabled={isLoadingTasks}
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : tasks.length === 0 ? (
+                <div className="tasks-status-card">
+                  <p>No tasks yet. Create your first task above to get started.</p>
+                </div>
+              ) : (
+                <div className="tasks-grid">
+                  {tasks.map((task) => (
+                    <div className="task-card" key={task.id}>
 
-                      <input
-                        type="text"
-                        value={editTitle}
-                        onChange={(e) => setEditTitle(e.target.value)}
-                      />
+                      <h3>{task.title}</h3>
 
-                      <textarea
-                        value={editDescription}
-                        onChange={(e) => setEditDescription(e.target.value)}
-                      />
+                      <p className="task-description">
+                        {task.description}
+                      </p>
 
-                      <button
-                        className="primary-btn"
-                        onClick={handleUpdateTask}
-                      >
-                        Save Changes
-                      </button>
+                      <p className="task-status">
+                        {task.completed ? "Completed" : "Pending"}
+                      </p>
+
+                      <div className="task-actions">
+                        <button
+                          className="edit-btn"
+                          onClick={() => handleEditClick(task)}
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          className="delete-btn"
+                          onClick={() => handleDeleteTask(task.id)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+
+                      {editTaskId === task.id && (
+                        <div className="edit-form">
+
+                          <input
+                            type="text"
+                            value={editTitle}
+                            onChange={(e) => setEditTitle(e.target.value)}
+                          />
+
+                          <textarea
+                            value={editDescription}
+                            onChange={(e) => setEditDescription(e.target.value)}
+                          />
+
+                          <button
+                            className="primary-btn"
+                            onClick={handleUpdateTask}
+                          >
+                            Save Changes
+                          </button>
+
+                        </div>
+                      )}
 
                     </div>
-                  )}
-
+                  ))}
                 </div>
-              ))}
-            </div>
-          </section>
+              )}
+            </section>
 
-        </main>
-      </div>
-    ) : (
-      <div className="login-container">
-        <div className="login-card">
-
-          <h1>TaskFlow</h1>
-          <p>Welcome back! Login to manage your tasks.</p>
-
-          <input
-            type="email"
-            placeholder="Email address"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-
-          {loginError && (
-            <p className="login-error" role="alert">
-              {loginError}
-            </p>
-          )}
-
-          <button
-            className="primary-btn"
-            onClick={handleLogin}
-            disabled={isLoggingIn}
-          >
-            {isLoggingIn ? "Logging in..." : "Login"}
-          </button>
-
+          </main>
         </div>
-      </div>
-    )}
-  </div>
-);
+      ) : (
+        <div className="login-container">
+          <div className="login-card">
+
+            <h1>TaskFlow</h1>
+            <p>Welcome back! Login to manage your tasks.</p>
+
+            <input
+              type="email"
+              placeholder="Email address"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+
+            <input
+              type="password"
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+
+            {loginError && (
+              <p className="login-error" role="alert">
+                {loginError}
+              </p>
+            )}
+
+            <button
+              className="primary-btn"
+              onClick={handleLogin}
+              disabled={isLoggingIn}
+            >
+              {isLoggingIn ? "Logging in..." : "Login"}
+            </button>
+
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default App;
