@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import "./App.css";
 
@@ -16,11 +16,96 @@ function App() {
   const [isLoadingTasks, setIsLoadingTasks] = useState(false);
   const [tasksError, setTasksError] = useState("");
   const fetchTasksPromiseRef = useRef(null);
+  const [filter, setFilter] = useState("all");
+  const [togglingTaskIds, setTogglingTaskIds] = useState([]);
+  const [toggleError, setToggleError] = useState("");
+  const togglingTaskIdsRef = useRef(new Set());
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [editTaskId, setEditTaskId] = useState(null);
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
+
+  const clearSession = useCallback(() => {
+    localStorage.removeItem("access_token");
+    fetchTasksPromiseRef.current = null;
+    togglingTaskIdsRef.current.clear();
+
+    setIsLoggedIn(false);
+    setTasks([]);
+    setTasksError("");
+    setIsLoadingTasks(false);
+    setFilter("all");
+    setTogglingTaskIds([]);
+    setToggleError("");
+  }, []);
+
+  const fetchTasks = useCallback(async ({ force = false } = {}) => {
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+      return;
+    }
+
+    while (fetchTasksPromiseRef.current) {
+      if (!force) {
+        return fetchTasksPromiseRef.current;
+      }
+      await fetchTasksPromiseRef.current;
+      if (localStorage.getItem("access_token") !== token) {
+        return;
+      }
+    }
+
+    setTasksError("");
+    setIsLoadingTasks(true);
+
+    const requestPromise = (async () => {
+      try {
+        const response = await axios.get(
+          "http://127.0.0.1:8000/tasks",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
+
+        if (localStorage.getItem("access_token") !== token) {
+          return;
+        }
+
+        setTasks(response.data);
+      } catch (error) {
+        if (localStorage.getItem("access_token") !== token) {
+          return;
+        }
+
+        const status = error.response?.status;
+
+        if (!error.response) {
+          setTasksError("Unable to load tasks. Please check your connection and try again.");
+        } else if (status === 401) {
+          if (localStorage.getItem("access_token") === token) {
+            clearSession();
+          }
+        } else if (status === 403) {
+          setTasksError("You do not have permission to view these tasks.");
+        } else {
+          setTasksError("Something went wrong while loading your tasks. Please try again.");
+        }
+      } finally {
+        if (fetchTasksPromiseRef.current === requestPromise) {
+          fetchTasksPromiseRef.current = null;
+        }
+        if (localStorage.getItem("access_token") === token) {
+          setIsLoadingTasks(false);
+        }
+      }
+    })();
+
+    fetchTasksPromiseRef.current = requestPromise;
+    return requestPromise;
+  }, [clearSession]);
 
   useEffect(() => {
     let isMounted = true;
@@ -69,7 +154,7 @@ function App() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [fetchTasks]);
 
   async function handleLogin() {
     if (isLoggingIn) {
@@ -110,82 +195,70 @@ function App() {
     }
   }
 
-  async function fetchTasks({ force = false } = {}) {
+  function handleLogout() {
+    clearSession();
+  }
+
+  async function handleToggleComplete(task) {
+    if (togglingTaskIdsRef.current.has(task.id)) {
+      return;
+    }
+
     const token = localStorage.getItem("access_token");
     if (!token) {
       return;
     }
 
-    while (fetchTasksPromiseRef.current) {
-      if (!force) {
-        return fetchTasksPromiseRef.current;
-      }
-      await fetchTasksPromiseRef.current;
+    togglingTaskIdsRef.current.add(task.id);
+    setTogglingTaskIds((prev) =>
+      prev.includes(task.id) ? prev : [...prev, task.id]
+    );
+    setToggleError("");
+
+    try {
+      const response = await axios.patch(
+        `http://127.0.0.1:8000/tasks/${task.id}`,
+        {
+          completed: !task.completed
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+
       if (localStorage.getItem("access_token") !== token) {
         return;
       }
-    }
 
-    setTasksError("");
-    setIsLoadingTasks(true);
-
-    const requestPromise = (async () => {
-      try {
-        const response = await axios.get(
-          "http://127.0.0.1:8000/tasks",
-          {
-            headers: {
-              Authorization: `Bearer ${token}`
-            }
-          }
-        );
-
-        if (localStorage.getItem("access_token") !== token) {
-          return;
-        }
-
-        setTasks(response.data);
-      } catch (error) {
-        if (localStorage.getItem("access_token") !== token) {
-          return;
-        }
-
-        const status = error.response?.status;
-
-        if (!error.response) {
-          setTasksError("Unable to load tasks. Please check your connection and try again.");
-        } else if (status === 401) {
-          localStorage.removeItem("access_token");
-          setIsLoggedIn(false);
-          setTasks([]);
-          setTasksError("");
-        } else if (status === 403) {
-          setTasksError("You do not have permission to view these tasks.");
-        } else {
-          setTasksError("Something went wrong while loading your tasks. Please try again.");
-        }
-      } finally {
-        if (fetchTasksPromiseRef.current === requestPromise) {
-          fetchTasksPromiseRef.current = null;
-        }
-        if (localStorage.getItem("access_token") === token) {
-          setIsLoadingTasks(false);
-        }
+      setTasks((prev) =>
+        prev.map((item) => (item.id === task.id ? response.data : item))
+      );
+    } catch (error) {
+      if (localStorage.getItem("access_token") !== token) {
+        return;
       }
-    })();
 
-    fetchTasksPromiseRef.current = requestPromise;
-    return requestPromise;
-  }
+      const status = error.response?.status;
 
-  function handleLogout() {
-    localStorage.removeItem("access_token");
-    fetchTasksPromiseRef.current = null;
-
-    setIsLoggedIn(false);
-    setTasks([]);
-    setTasksError("");
-    setIsLoadingTasks(false);
+      if (status === 401) {
+        if (localStorage.getItem("access_token") === token) {
+          clearSession();
+        }
+      } else if (status === 403) {
+        setToggleError("You do not have permission to update this task.");
+      } else if (!error.response) {
+        setToggleError("Unable to update task. Please check your connection and try again.");
+      } else {
+        setToggleError("Failed to update task status. Please try again.");
+      }
+    } finally {
+      if (localStorage.getItem("access_token") === token) {
+        togglingTaskIdsRef.current.delete(task.id);
+        setTogglingTaskIds((prev) => prev.filter((id) => id !== task.id));
+      }
+    }
   }
 
   async function handleCreateTask() {
@@ -255,6 +328,23 @@ function App() {
     setEditDescription("");
   }
 
+  const filteredTasks = tasks.filter((task) => {
+    if (filter === "pending") {
+      return !task.completed;
+    }
+    if (filter === "completed") {
+      return task.completed;
+    }
+    return true;
+  });
+
+  const emptyFilterMessage =
+    filter === "pending"
+      ? "No pending tasks."
+      : filter === "completed"
+        ? "No completed tasks."
+        : "No tasks yet. Create your first task above to get started.";
+
   return (
     <div className="app-container">
       {isCheckingAuth ? (
@@ -303,7 +393,44 @@ function App() {
             </div>
 
             <section className="tasks-section">
-              <h2>Your Tasks</h2>
+              <div className="tasks-header">
+                <h2>Your Tasks</h2>
+
+                {!isLoadingTasks && !tasksError && tasks.length > 0 && (
+                  <div className="filter-bar" role="group" aria-label="Filter tasks">
+                    <button
+                      className={`filter-btn ${filter === "all" ? "active" : ""}`}
+                      onClick={() => setFilter("all")}
+                    >
+                      All ({tasks.length})
+                    </button>
+                    <button
+                      className={`filter-btn ${filter === "pending" ? "active" : ""}`}
+                      onClick={() => setFilter("pending")}
+                    >
+                      Pending ({tasks.filter((task) => !task.completed).length})
+                    </button>
+                    <button
+                      className={`filter-btn ${filter === "completed" ? "active" : ""}`}
+                      onClick={() => setFilter("completed")}
+                    >
+                      Completed ({tasks.filter((task) => task.completed).length})
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {toggleError && (
+                <div className="tasks-error-card toggle-error-banner" role="alert">
+                  <p>{toggleError}</p>
+                  <button
+                    className="dismiss-btn"
+                    onClick={() => setToggleError("")}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
 
               {isLoadingTasks ? (
                 <div className="tasks-status-card">
@@ -324,63 +451,85 @@ function App() {
                 <div className="tasks-status-card">
                   <p>No tasks yet. Create your first task above to get started.</p>
                 </div>
+              ) : filteredTasks.length === 0 ? (
+                <div className="tasks-status-card">
+                  <p>{emptyFilterMessage}</p>
+                </div>
               ) : (
                 <div className="tasks-grid">
-                  {tasks.map((task) => (
-                    <div className="task-card" key={task.id}>
+                  {filteredTasks.map((task) => {
+                    const isToggling = togglingTaskIds.includes(task.id);
+                    return (
+                      <div
+                        className={`task-card ${task.completed ? "task-completed" : ""}`}
+                        key={task.id}
+                      >
 
-                      <h3>{task.title}</h3>
+                        <h3>{task.title}</h3>
 
-                      <p className="task-description">
-                        {task.description}
-                      </p>
+                        <p className="task-description">
+                          {task.description}
+                        </p>
 
-                      <p className="task-status">
-                        {task.completed ? "Completed" : "Pending"}
-                      </p>
+                        <p className={`task-status ${task.completed ? "completed" : ""}`}>
+                          {task.completed ? "Completed" : "Pending"}
+                        </p>
 
-                      <div className="task-actions">
-                        <button
-                          className="edit-btn"
-                          onClick={() => handleEditClick(task)}
-                        >
-                          Edit
-                        </button>
-
-                        <button
-                          className="delete-btn"
-                          onClick={() => handleDeleteTask(task.id)}
-                        >
-                          Delete
-                        </button>
-                      </div>
-
-                      {editTaskId === task.id && (
-                        <div className="edit-form">
-
-                          <input
-                            type="text"
-                            value={editTitle}
-                            onChange={(e) => setEditTitle(e.target.value)}
-                          />
-
-                          <textarea
-                            value={editDescription}
-                            onChange={(e) => setEditDescription(e.target.value)}
-                          />
-
+                        <div className="task-actions">
                           <button
-                            className="primary-btn"
-                            onClick={handleUpdateTask}
+                            className="toggle-btn"
+                            onClick={() => handleToggleComplete(task)}
+                            disabled={isToggling}
                           >
-                            Save Changes
+                            {isToggling
+                              ? "Updating..."
+                              : task.completed
+                                ? "Mark Pending"
+                                : "Mark Completed"}
                           </button>
 
-                        </div>
-                      )}
+                          <button
+                            className="edit-btn"
+                            onClick={() => handleEditClick(task)}
+                          >
+                            Edit
+                          </button>
 
-                    </div>
-                  ))}
+                          <button
+                            className="delete-btn"
+                            onClick={() => handleDeleteTask(task.id)}
+                          >
+                            Delete
+                          </button>
+                        </div>
+
+                        {editTaskId === task.id && (
+                          <div className="edit-form">
+
+                            <input
+                              type="text"
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                            />
+
+                            <textarea
+                              value={editDescription}
+                              onChange={(e) => setEditDescription(e.target.value)}
+                            />
+
+                            <button
+                              className="primary-btn"
+                              onClick={handleUpdateTask}
+                            >
+                              Save Changes
+                            </button>
+
+                          </div>
+                        )}
+
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </section>

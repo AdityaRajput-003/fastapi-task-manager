@@ -157,6 +157,63 @@ textarea {
 }
 
 /* Tasks */
+.tasks-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.tasks-header h2 {
+  margin-bottom: 0;
+}
+
+.filter-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filter-btn {
+  background: #1e293b;
+  color: #cbd5e1;
+  border: 1px solid #334155;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.filter-btn:hover {
+  background: #334155;
+  color: #f8fafc;
+}
+
+.filter-btn.active {
+  background: #7c3aed;
+  border-color: #7c3aed;
+  color: white;
+}
+
+.toggle-error-banner {
+  margin-bottom: 20px;
+}
+
+.dismiss-btn {
+  background: transparent;
+  color: #fca5a5;
+  border: 1px solid #fca5a5;
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+.dismiss-btn:hover {
+  background: rgba(252, 165, 165, 0.12);
+}
+
 .tasks-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 350px));
@@ -210,6 +267,11 @@ textarea {
   border-radius: 14px;
 }
 
+.task-card.task-completed h3 {
+  text-decoration: line-through;
+  color: #94a3b8;
+}
+
 .task-card h3 {
   color: #f8fafc;
   font-size: 20px;
@@ -227,18 +289,6 @@ textarea {
 }
 
 .task-status {
-  display: block;
-  width: fit-content;
-  background: #422006;
-  color: #fbbf24;
-  padding: 6px 14px;
-  border-radius: 20px;
-  font-size: 13px;
-  margin-top: 14px;
-  margin-bottom: 24px;
-}
-
-.task-status {
   display: inline-block;
   background: #422006;
   color: #fbbf24;
@@ -248,17 +298,41 @@ textarea {
   margin-bottom: 20px;
 }
 
+.task-status.completed {
+  background: #064e3b;
+  color: #34d399;
+}
+
 .task-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
+.toggle-btn,
 .edit-btn,
 .delete-btn {
   padding: 9px 16px;
   border: none;
   border-radius: 7px;
   color: white;
+}
+
+.toggle-btn {
+  background: #059669;
+}
+
+.toggle-btn:hover {
+  background: #047857;
+}
+
+.toggle-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.toggle-btn:disabled:hover {
+  background: #059669;
 }
 
 .edit-btn {
