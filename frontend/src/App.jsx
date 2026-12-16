@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import axios from "axios";
 import "./App.css";
 
@@ -8,11 +8,66 @@ function App() {
   const [password, setPassword] = useState("");
   const [tasks, setTasks] = useState([]);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(() =>
+    Boolean(localStorage.getItem("access_token"))
+  );
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [editTaskId, setEditTaskId] = useState(null);
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function verifyAuth() {
+      const token = localStorage.getItem("access_token");
+
+      if (!token) {
+        return;
+      }
+
+      try {
+        await axios.get("http://127.0.0.1:8000/auth/me", {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
+
+        if (!isMounted) {
+          return;
+        }
+
+        await fetchTasks();
+
+        if (isMounted) {
+          setIsLoggedIn(true);
+        }
+      } catch (error) {
+        const status = error.response?.status;
+
+        if (status === 401 || status === 403) {
+          localStorage.removeItem("access_token");
+          if (isMounted) {
+            setIsLoggedIn(false);
+          }
+        } else {
+          // Preserve token on network or 5xx errors so temporary backend issues don't log the user out.
+          console.error("Failed to verify authentication:", error);
+        }
+      } finally {
+        if (isMounted) {
+          setIsCheckingAuth(false);
+        }
+      }
+    }
+
+    verifyAuth();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   async function handleLogin() {
   const response = await axios.post(
@@ -124,7 +179,14 @@ async function handleUpdateTask() {
 
   return (
   <div className="app-container">
-    {isLoggedIn ? (
+    {isCheckingAuth ? (
+      <div className="login-container">
+        <div className="login-card">
+          <h1>TaskFlow</h1>
+          <p>Checking session...</p>
+        </div>
+      </div>
+    ) : isLoggedIn ? (
       <div className="dashboard">
 
         <header className="navbar">
