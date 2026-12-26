@@ -17,6 +17,7 @@ function App() {
   const [tasksError, setTasksError] = useState("");
   const fetchTasksPromiseRef = useRef(null);
   const [filter, setFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [togglingTaskIds, setTogglingTaskIds] = useState([]);
   const [toggleError, setToggleError] = useState("");
   const togglingTaskIdsRef = useRef(new Set());
@@ -36,6 +37,7 @@ function App() {
     setTasksError("");
     setIsLoadingTasks(false);
     setFilter("all");
+    setSearchQuery("");
     setTogglingTaskIds([]);
     setToggleError("");
   }, []);
@@ -328,7 +330,20 @@ function App() {
     setEditDescription("");
   }
 
-  const filteredTasks = tasks.filter((task) => {
+  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
+
+  const searchMatchedTasks = normalizedSearchQuery
+    ? tasks.filter((task) => {
+        const taskTitle = (task.title ?? "").toLowerCase();
+        const taskDescription = (task.description ?? "").toLowerCase();
+        return (
+          taskTitle.includes(normalizedSearchQuery) ||
+          taskDescription.includes(normalizedSearchQuery)
+        );
+      })
+    : tasks;
+
+  const filteredTasks = searchMatchedTasks.filter((task) => {
     if (filter === "pending") {
       return !task.completed;
     }
@@ -338,8 +353,17 @@ function App() {
     return true;
   });
 
-  const emptyFilterMessage =
-    filter === "pending"
+  const pendingCount = searchMatchedTasks.filter((task) => !task.completed).length;
+  const completedCount = searchMatchedTasks.filter((task) => task.completed).length;
+
+  const trimmedSearchQuery = searchQuery.trim();
+  const emptyFilterMessage = normalizedSearchQuery
+    ? filter === "pending"
+      ? `No pending tasks match "${trimmedSearchQuery}".`
+      : filter === "completed"
+        ? `No completed tasks match "${trimmedSearchQuery}".`
+        : `No tasks match "${trimmedSearchQuery}".`
+    : filter === "pending"
       ? "No pending tasks."
       : filter === "completed"
         ? "No completed tasks."
@@ -402,23 +426,50 @@ function App() {
                       className={`filter-btn ${filter === "all" ? "active" : ""}`}
                       onClick={() => setFilter("all")}
                     >
-                      All ({tasks.length})
+                      All ({searchMatchedTasks.length})
                     </button>
                     <button
                       className={`filter-btn ${filter === "pending" ? "active" : ""}`}
                       onClick={() => setFilter("pending")}
                     >
-                      Pending ({tasks.filter((task) => !task.completed).length})
+                      Pending ({pendingCount})
                     </button>
                     <button
                       className={`filter-btn ${filter === "completed" ? "active" : ""}`}
                       onClick={() => setFilter("completed")}
                     >
-                      Completed ({tasks.filter((task) => task.completed).length})
+                      Completed ({completedCount})
                     </button>
                   </div>
                 )}
               </div>
+
+              {!isLoadingTasks && !tasksError && tasks.length > 0 && (
+                <div className="search-bar">
+                  <input
+                    type="text"
+                    className="search-input"
+                    placeholder="Search tasks by title or description..."
+                    aria-label="Search tasks"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape" && searchQuery) {
+                        setSearchQuery("");
+                      }
+                    }}
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      className="clear-search-btn"
+                      onClick={() => setSearchQuery("")}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              )}
 
               {toggleError && (
                 <div className="tasks-error-card toggle-error-banner" role="alert">
@@ -452,8 +503,17 @@ function App() {
                   <p>No tasks yet. Create your first task above to get started.</p>
                 </div>
               ) : filteredTasks.length === 0 ? (
-                <div className="tasks-status-card">
+                <div className="tasks-status-card empty-filtered-card">
                   <p>{emptyFilterMessage}</p>
+                  {normalizedSearchQuery && (
+                    <button
+                      type="button"
+                      className="clear-search-btn"
+                      onClick={() => setSearchQuery("")}
+                    >
+                      Clear Search
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="tasks-grid">
